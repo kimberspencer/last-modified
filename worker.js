@@ -10,8 +10,6 @@ import {
   ModelRegistry,
 } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 
-const MODEL_ID = "onnx-community/Qwen3-0.6B-ONNX";
-
 // Files are saved in the browser's Cache Storage under this name,
 // so the model is downloaded once and loaded from the device after that.
 env.useBrowserCache = true;
@@ -23,8 +21,11 @@ const CACHE_NAME = env.cacheKey; // "transformers-cache"
 const PROMPT_TOKEN_BUDGET = 1536;
 const MAX_NEW_TOKENS = 96;
 
+// The page sends the chosen model with each request:
+// { id: "onnx-community/...", chatOptions: { ...extra chat-template options } }
 let tokenizer = null;
 let model = null;
+let loaded = null; // the model description that `model` was loaded from
 let backend = null; // { device, dtype }
 const stopper = new InterruptableStoppingCriteria();
 
@@ -41,50 +42,72 @@ async function pickBackend() {
   return { device: "wasm", dtype: "q8" };
 }
 
-async function cacheBytes() {
-  if (!("caches" in self)) return 0;
+// Saved files belonging to one model have "/<model id>/" in their URL.
+const belongsTo = (url, id) => url.includes(`/${id}/`);
+
+// Bytes saved on this device: in total, and for each model id given.
+async function cacheBytes(ids = []) {
+  const out = { total: 0, byModel: Object.fromEntries(ids.map((id) => [id, 0])) };
+  if (!("caches" in self)) return out;
   const cache = await caches.open(CACHE_NAME);
-  let total = 0;
   for (const req of await cache.keys()) {
     const res = await cache.match(req);
     const len = Number(res?.headers.get("content-length"));
-    total += Number.isFinite(len) && len > 0 ? len : (await res.clone().blob()).size;
+    const size = Number.isFinite(len) && len > 0 ? len : (await res.clone().blob()).size;
+    out.total += size;
+    for (const id of ids) if (belongsTo(req.url, id)) out.byModel[id] += size;
   }
-  return total;
+  return out;
 }
 
-async function status() {
+async function status({ spec, allIds }) {
   backend ??= await pickBackend();
   let cached = false;
   try {
-    cached = await ModelRegistry.is_cached(MODEL_ID, { dtype: backend.dtype, device: backend.device });
+    cached = await ModelRegistry.is_cached(spec.id, { dtype: backend.dtype, device: backend.device });
   } catch (_) { /* treat as not cached */ }
-  self.postMessage({ type: "status", backend, cached, bytes: await cacheBytes(), loaded: !!model });
+  self.postMessage({
+    type: "status",
+    id: spec.id,
+    backend,
+    cached,
+    bytes: await cacheBytes(allIds),
+    loaded: loaded?.id === spec.id && !!model,
+  });
 }
 
-async function load() {
+async function unload() {
+  try { await model?.dispose?.(); } catch (_) { /* ignore */ }
+  model = null;
+  tokenizer = null;
+  loaded = null;
+}
+
+async function load({ spec, allIds }) {
   backend ??= await pickBackend();
+  if (loaded && loaded.id !== spec.id) await unload();
   const progress_callback = (p) => {
     if (p.status === "progress_total") {
       self.postMessage({ type: "progress", loaded: p.loaded, total: p.total, progress: p.progress });
     }
   };
   try {
-    tokenizer ??= await AutoTokenizer.from_pretrained(MODEL_ID, { progress_callback });
+    tokenizer ??= await AutoTokenizer.from_pretrained(spec.id, { progress_callback });
     try {
-      model = await AutoModelForCausalLM.from_pretrained(MODEL_ID, { ...backend, progress_callback });
+      model = await AutoModelForCausalLM.from_pretrained(spec.id, { ...backend, progress_callback });
     } catch (gpuErr) {
       if (backend.device !== "webgpu") throw gpuErr;
       // WebGPU is advertised but did not work (old driver, blocklisted GPU...). Use WASM instead.
-      self.postMessage({ type: "notice", text: "WebGPU did not start on this device. Switching to WASM (slower, about 630 MB)." });
+      self.postMessage({ type: "notice", text: "WebGPU did not start on this device. Switching to WASM (slower, and a different download)." });
       backend = { device: "wasm", dtype: "q8" };
-      model = await AutoModelForCausalLM.from_pretrained(MODEL_ID, { ...backend, progress_callback });
+      model = await AutoModelForCausalLM.from_pretrained(spec.id, { ...backend, progress_callback });
     }
+    loaded = spec;
     // Warm-up so the first real reply is not slowed by shader compilation.
     self.postMessage({ type: "warming", backend });
     const warm = tokenizer("a");
     await model.generate({ ...warm, max_new_tokens: 1 });
-    self.postMessage({ type: "ready", backend, bytes: await cacheBytes() });
+    self.postMessage({ type: "ready", id: spec.id, backend, bytes: await cacheBytes(allIds) });
   } catch (err) {
     self.postMessage({ type: "error", text: String(err?.message || err) });
   }
@@ -104,8 +127,8 @@ function buildMessages(persona, history, userText) {
 function encode(msgs) {
   return tokenizer.apply_chat_template(msgs, {
     add_generation_prompt: true,
-    enable_thinking: false, // Qwen3: answer directly, no hidden "thinking" text
     return_dict: true,
+    ...(loaded?.chatOptions || {}), // e.g. Qwen3: enable_thinking: false
   });
 }
 
@@ -175,22 +198,31 @@ async function generate({ persona, history, userText }) {
   });
 }
 
-async function removeFromDevice() {
-  try {
-    await model?.dispose?.();
-  } catch (_) { /* ignore */ }
-  model = null;
-  tokenizer = null;
-  let removed = false;
-  if ("caches" in self) removed = await caches.delete(CACHE_NAME);
-  self.postMessage({ type: "removed", removed });
+// Remove one model's files. If no model is left after that, remove the whole
+// cache, which also clears the WebAssembly runtime files saved alongside.
+async function removeFromDevice({ spec, allIds }) {
+  if (loaded?.id === spec.id) await unload();
+  let removed = 0;
+  let everything = false;
+  if ("caches" in self) {
+    const cache = await caches.open(CACHE_NAME);
+    for (const req of await cache.keys()) {
+      if (belongsTo(req.url, spec.id) && (await cache.delete(req))) removed += 1;
+    }
+    const left = await cache.keys();
+    if (!left.some((req) => allIds.some((id) => belongsTo(req.url, id)))) {
+      everything = await caches.delete(CACHE_NAME);
+    }
+  }
+  self.postMessage({ type: "removed", id: spec.id, removed, everything });
 }
 
 self.addEventListener("message", (e) => {
   const msg = e.data;
-  if (msg.type === "status") status();
-  else if (msg.type === "load") load();
+  if (msg.type === "status") status(msg);
+  else if (msg.type === "load") load(msg);
+  else if (msg.type === "unload") unload();
   else if (msg.type === "generate") generate(msg);
   else if (msg.type === "stop") stopper.interrupt();
-  else if (msg.type === "remove") removeFromDevice();
+  else if (msg.type === "remove") removeFromDevice(msg);
 });

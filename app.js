@@ -2,13 +2,30 @@
 
 const CHARACTER_FILE = "character.md";
 
-// Download sizes for onnx-community/Qwen3-0.6B-ONNX (weights + tokenizer/config),
-// by which build the visitor's browser will use. The progress bar shows exact bytes.
-const SIZE_LABEL = {
-  "webgpu:q4f16": "about 580 MB",
-  "webgpu:q4": "about 930 MB",
-  "wasm:q8": "about 630 MB",
-};
+// Models visitors can pick from. The first one is the default.
+// Sizes are weights + tokenizer/config, by which build the visitor's browser
+// will use; the progress bar shows exact bytes.
+const MODELS = [
+  {
+    key: "qwen3",
+    id: "onnx-community/Qwen3-0.6B-ONNX",
+    name: "Qwen3-0.6B",
+    blurb: "Recommended. Best at staying in character.",
+    size: { "webgpu:q4f16": "about 580 MB", "webgpu:q4": "about 930 MB", "wasm:q8": "about 630 MB" },
+    chatOptions: { enable_thinking: false }, // answer directly, no hidden "thinking" text
+  },
+  {
+    key: "smollm2",
+    id: "onnx-community/SmolLM2-360M-Instruct-ONNX",
+    name: "SmolLM2-360M-Instruct",
+    blurb: "Smaller and faster. Breaks character more often.",
+    size: { "webgpu:q4f16": "about 280 MB", "webgpu:q4": "about 390 MB", "wasm:q8": "about 370 MB" },
+    chatOptions: {},
+  },
+];
+const ALL_IDS = MODELS.map((m) => m.id);
+const STORE_MODEL = "last-modified:model";
+const STORE_RAW = "last-modified:show-raw";
 const BACKEND_LABEL = {
   webgpu: "WebGPU (your graphics card)",
   wasm: "WASM (your processor)",
@@ -30,6 +47,9 @@ const els = {
   barWrap: $("progress-wrap"),
   barText: $("progress-text"),
   modelStatus: $("model-status"),
+  picker: $("model-picker"),
+  showRaw: $("show-raw"),
+  chat: $("chat"),
   sizeNote: $("size-note"),
   backendNote: $("backend-note"),
   stats: {
@@ -38,6 +58,7 @@ const els = {
     total: $("stat-total"),
     history: $("stat-history"),
     speed: $("stat-speed"),
+    model: $("stat-model"),
     storage: $("stat-storage"),
   },
 };
@@ -47,8 +68,11 @@ let history = []; // [{role, content}, ...] cleaned, in-character turns only
 let busy = false;
 let ready = false;
 let sessionTokens = 0;
-let liveBubble = null;
+let liveBubble = null; // { body, raw, rawNote } of the reply being written
 let fallbackIndex = 0;
+let backendKey = "webgpu:q4f16"; // updated once the worker has checked the browser
+let current = MODELS.find((m) => m.key === localStorage.getItem(STORE_MODEL)) || MODELS[0];
+let loadedKey = null; // which model is running in the worker, if any
 
 const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
@@ -145,7 +169,7 @@ function timeStamp() {
   return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function addMessage(who, text, cls) {
+function addMessage(who, text, cls, { withRaw = false } = {}) {
   const row = document.createElement("div");
   row.className = `msg ${cls}`;
   const head = document.createElement("div");
@@ -155,9 +179,24 @@ function addMessage(who, text, cls) {
   body.className = "msg-body";
   body.textContent = text;
   row.append(head, body);
+  let raw = null;
+  let rawNote = null;
+  if (withRaw) {
+    // The model's reply exactly as generated, before cleanup. Shown with "Show raw output".
+    const box = document.createElement("div");
+    box.className = "raw";
+    const label = document.createElement("div");
+    label.className = "raw-label";
+    label.textContent = `Raw output (${current.name}), before cleanup:`;
+    raw = document.createElement("pre");
+    rawNote = document.createElement("div");
+    rawNote.className = "raw-note";
+    box.append(label, raw, rawNote);
+    row.append(box);
+  }
   els.log.append(row);
   els.log.scrollTop = els.log.scrollHeight;
-  return body;
+  return { body, raw, rawNote };
 }
 
 function addSystemNote(text) {
@@ -180,10 +219,87 @@ function fmtBytes(n) {
   return n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${Math.round(n / 1e6)} MB`;
 }
 
-function updateStorage(bytes) {
-  els.stats.storage.textContent = bytes ? fmtBytes(bytes) : "nothing saved";
-  els.remove.disabled = !bytes && !ready;
+function sizeOf(m) {
+  return m.size[backendKey] || m.size["wasm:q8"];
 }
+
+function updateStorage(bytes) {
+  if (!bytes) return;
+  const parts = MODELS.filter((m) => bytes.byModel[m.id] > 0)
+    .map((m) => `${m.name}: ${fmtBytes(bytes.byModel[m.id])}`);
+  els.stats.storage.textContent = bytes.total
+    ? `${fmtBytes(bytes.total)} in all${parts.length ? ` (${parts.join(", ")})` : ""}`
+    : "nothing saved";
+  els.remove.disabled = !(bytes.byModel[current.id] > 0) && !ready;
+}
+
+/* ---------- model picker ---------- */
+
+function renderPicker() {
+  els.picker.querySelectorAll("label").forEach((l) => l.remove());
+  for (const m of MODELS) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "model";
+    input.value = m.key;
+    input.checked = m.key === current.key;
+    const text = document.createElement("span");
+    const strong = document.createElement("strong");
+    strong.textContent = m.name;
+    const size = document.createElement("span");
+    size.className = "model-size";
+    size.textContent = ` (${sizeOf(m)})`;
+    const blurb = document.createElement("small");
+    blurb.textContent = m.blurb;
+    text.append(strong, size, document.createElement("br"), blurb);
+    label.append(input, " ", text);
+    els.picker.append(label);
+  }
+  els.sizeNote.textContent = `${current.name}, ${sizeOf(current)}`;
+}
+
+function setPickerEnabled(on) {
+  els.picker.disabled = !on;
+}
+
+function requestStatus() {
+  worker.postMessage({ type: "status", spec: specOf(current), allIds: ALL_IDS });
+}
+
+const specOf = (m) => ({ id: m.id, chatOptions: m.chatOptions });
+
+els.picker.addEventListener("change", (e) => {
+  const next = MODELS.find((m) => m.key === e.target.value);
+  if (!next || next.key === current.key) return;
+  current = next;
+  localStorage.setItem(STORE_MODEL, current.key);
+  renderPicker();
+  if (ready) {
+    // Free the old model's memory; its files stay saved on the device.
+    worker.postMessage({ type: "unload" });
+    ready = false;
+    loadedKey = null;
+    history = [];
+    addSystemNote(`Switched to ${current.name}. Load it to keep chatting. The conversation starts over.`);
+  }
+  els.barWrap.hidden = true;
+  els.bar.value = 0;
+  els.input.placeholder = "Download the model to chat.";
+  setBusy(false);
+  els.download.disabled = true;
+  els.modelStatus.textContent = "Checking this browser…";
+  requestStatus();
+});
+
+/* ---------- raw output toggle ---------- */
+
+els.showRaw.checked = localStorage.getItem(STORE_RAW) === "1";
+els.chat.classList.toggle("show-raw", els.showRaw.checked);
+els.showRaw.addEventListener("change", () => {
+  els.chat.classList.toggle("show-raw", els.showRaw.checked);
+  localStorage.setItem(STORE_RAW, els.showRaw.checked ? "1" : "0");
+});
 
 /* ---------- worker messages ---------- */
 
@@ -191,18 +307,21 @@ worker.addEventListener("message", (e) => {
   const m = e.data;
   switch (m.type) {
     case "status": {
-      const key = `${m.backend.device}:${m.backend.dtype}`;
+      if (m.id !== current.id) break; // an answer about a model no longer selected
+      backendKey = `${m.backend.device}:${m.backend.dtype}`;
       els.backendNote.textContent = `This browser will use ${BACKEND_LABEL[m.backend.device]}.`;
-      els.sizeNote.textContent = SIZE_LABEL[key] || "";
+      renderPicker();
       updateStorage(m.bytes);
+      if (m.loaded) break;
       if (m.cached) {
-        els.download.textContent = "Load model (already on this device)";
-        els.modelStatus.textContent = "The model is saved on this device. Loading it needs no download.";
+        els.download.textContent = `Load ${current.name} (already on this device)`;
+        els.modelStatus.textContent = `${current.name} is saved on this device. Loading it needs no download.`;
       } else {
-        els.download.textContent = `Download model (${SIZE_LABEL[key] || "about 600 MB"})`;
-        els.modelStatus.textContent = "Not downloaded yet.";
+        els.download.textContent = `Download ${current.name} (${sizeOf(current)})`;
+        els.modelStatus.textContent = `${current.name} is not downloaded yet.`;
       }
       els.download.disabled = false;
+      setPickerEnabled(true);
       break;
     }
     case "progress": {
@@ -222,10 +341,14 @@ worker.addEventListener("message", (e) => {
       break;
     case "ready":
       ready = true;
+      loadedKey = current.key;
+      backendKey = `${m.backend.device}:${m.backend.dtype}`;
       els.barText.textContent = "Ready.";
-      els.modelStatus.textContent = `Running on this device with ${BACKEND_LABEL[m.backend.device]}.`;
-      els.download.textContent = "Model loaded";
+      els.modelStatus.textContent = `${current.name} is running on this device with ${BACKEND_LABEL[m.backend.device]}.`;
+      els.download.textContent = `${current.name} loaded`;
       els.download.disabled = true;
+      els.stats.model.textContent = `${current.name} (${backendKey.replace(":", ", ")})`;
+      setPickerEnabled(true);
       updateStorage(m.bytes);
       els.remove.disabled = false;
       setBusy(false);
@@ -234,13 +357,23 @@ worker.addEventListener("message", (e) => {
       break;
     case "chunk": {
       if (!liveBubble) break;
-      liveBubble.textContent = cleanReply(m.text, saidBefore) || "…";
+      liveBubble.body.textContent = cleanReply(m.text, saidBefore) || "…";
+      liveBubble.raw.textContent = m.text;
       els.log.scrollTop = els.log.scrollHeight;
       break;
     }
     case "done": {
-      const reply = cleanReply(m.text, saidBefore) || nextFallback();
-      if (liveBubble) liveBubble.textContent = reply;
+      const cleaned = cleanReply(m.text, saidBefore);
+      const reply = cleaned || nextFallback();
+      if (liveBubble) {
+        liveBubble.body.textContent = reply;
+        liveBubble.raw.textContent = m.text || "(empty)";
+        liveBubble.rawNote.textContent = !cleaned
+          ? "Cleanup left nothing usable, so a fallback line from character.md was shown."
+          : cleaned === m.text.trim()
+            ? "Cleanup changed nothing."
+            : "Cleanup changed this reply.";
+      }
       liveBubble = null;
       // The worker may have trimmed old turns to fit; mirror that, then add this exchange.
       history = history.slice(history.length - m.keptHistoryLength);
@@ -254,25 +387,31 @@ worker.addEventListener("message", (e) => {
       els.stats.history.textContent = `${history.length / 2} of ${MAX_HISTORY_EXCHANGES} exchanges kept`;
       els.stats.speed.textContent = u.tokensPerSecond ? `${u.tokensPerSecond.toFixed(1)} tokens/sec` : "—";
       setBusy(false);
+      setPickerEnabled(true);
       els.input.focus();
       break;
     }
-    case "removed":
-      ready = false;
-      history = [];
-      els.download.disabled = false;
+    case "removed": {
+      const name = MODELS.find((x) => x.id === m.id)?.name || "The model";
+      if (loadedKey && MODELS.find((x) => x.key === loadedKey)?.id === m.id) {
+        ready = false;
+        loadedKey = null;
+        history = [];
+      }
       els.barWrap.hidden = true;
       els.bar.value = 0;
       setBusy(false);
-      els.input.placeholder = "Download the model to chat.";
+      if (!ready) els.input.placeholder = "Download the model to chat.";
       addSystemNote(m.removed
-        ? "The model was removed from this device. Download it again to keep chatting."
-        : "Nothing was saved on this device.");
-      worker.postMessage({ type: "status" });
+        ? `${name} was removed from this device.${m.everything ? " Nothing from this page is saved on the device now." : ""}`
+        : `${name} was not saved on this device.`);
+      requestStatus();
       break;
+    }
     case "error":
       liveBubble = null;
       setBusy(false);
+      setPickerEnabled(true);
       els.download.disabled = ready;
       els.modelStatus.textContent = "Something went wrong.";
       addSystemNote(`Error: ${m.text}`);
@@ -291,14 +430,15 @@ els.download.addEventListener("click", () => {
   navigator.storage?.persist?.().catch(() => {});
   els.barWrap.hidden = false;
   els.barText.textContent = "Starting…";
-  els.modelStatus.textContent = "Downloading…";
-  worker.postMessage({ type: "load" });
+  els.modelStatus.textContent = `Downloading ${current.name}…`;
+  setPickerEnabled(false);
+  worker.postMessage({ type: "load", spec: specOf(current), allIds: ALL_IDS });
 });
 
 els.remove.addEventListener("click", () => {
-  if (!confirm("Remove the downloaded model from this device? You can download it again later.")) return;
+  if (!confirm(`Remove ${current.name} from this device? You can download it again later.`)) return;
   els.remove.disabled = true;
-  worker.postMessage({ type: "remove" });
+  worker.postMessage({ type: "remove", spec: specOf(current), allIds: ALL_IDS });
 });
 
 els.stop.addEventListener("click", () => worker.postMessage({ type: "stop" }));
@@ -309,10 +449,11 @@ els.form.addEventListener("submit", (e) => {
   if (!text || busy || !ready) return;
   els.input.value = "";
   addMessage("Visitor", text, "visitor");
-  liveBubble = addMessage(persona.name, "…", "page");
+  liveBubble = addMessage(persona.name, "…", "page", { withRaw: true });
   pendingUserText = text;
   saidBefore = sentencesSaid();
   setBusy(true);
+  setPickerEnabled(false);
   worker.postMessage({ type: "generate", persona, history, userText: text });
 });
 
@@ -343,6 +484,7 @@ document.querySelectorAll('a[aria-disabled="true"], a[href="#"]').forEach((a) =>
     document.title = `Department of English | ${persona.university}`;
   }
   if (persona.greeting) addMessage(persona.name, persona.greeting, "page");
+  renderPicker();
   setBusy(false);
-  worker.postMessage({ type: "status" });
+  requestStatus();
 })();

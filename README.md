@@ -52,6 +52,11 @@ Also tested and rejected: Gemma 3 270M (273 MB; wrote code and PhD application g
 
 **Tradeoff:** below ~0.6B parameters, models of this kind follow the examples' tone but drop the rules as soon as a visitor asks for something off-script. Qwen3-0.6B is the smallest one tested that kept the frame. A 1B model adds roughly 200–500 MB and gives a livelier voice, but it no longer knows only 2014.
 
+### Testing tools on the page
+
+- **Model picker.** Visitors can choose Qwen3-0.6B (the default) or SmolLM2-360M-Instruct (about 280 MB with WebGPU, 370 MB with WASM). Each option shows its download size for the visitor's browser. The choice is remembered. Switching unloads the old model and starts the conversation over; both models can stay saved on the device, and **Remove model from this device** removes only the selected one. To add or change models, edit the `MODELS` list at the top of `app.js`.
+- **Show raw output.** Shows each reply exactly as the model wrote it, under the cleaned version, with a note saying whether cleanup changed it or replaced it with a fallback line. The setting is remembered.
+
 ### How the app keeps a small model in character
 
 - The character's examples are sent as real earlier turns, not just described.

@@ -113,6 +113,24 @@
   #chat-form { display: flex; gap: 6px; padding: 8px; background: #ece8dc; }
   #chat-input { flex: 1; font: 13px Verdana, sans-serif; padding: 6px; border: 1px solid #8f8571; border-radius: 3px; resize: none; height: 36px; }
   #chat-input:disabled { background: #eee; }
+  .chat-options { padding: 5px 8px; background: #ece8dc; border-top: 1px solid #d6cfbb; font-size: 11px; color: #4a3b2a; }
+  .chat-options input { vertical-align: middle; margin: 0 4px 0 0; }
+
+  /* Raw output, shown only with "Show raw output" */
+  .raw { display: none; margin-top: 4px; border: 1px dashed #9aa3b5; background: #f3f5f9; border-radius: 3px; padding: 5px 8px; }
+  #chat.show-raw .raw { display: block; }
+  .raw-label { font-size: 10px; color: #555; font-weight: bold; }
+  .raw pre { margin: 3px 0; font: 12px/1.4 "Courier New", Courier, monospace; white-space: pre-wrap; word-wrap: break-word; color: #222; }
+  .raw-note { font-size: 10px; color: #6b5a2a; font-style: italic; }
+
+  /* Model picker */
+  #model-picker { border: 1px solid #c8bea6; border-radius: 3px; background: #fff; margin: 0 0 8px; padding: 4px 10px 8px; font-size: 12px; }
+  #model-picker legend { font-weight: bold; color: #7d1d22; padding: 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  #model-picker label { display: flex; gap: 6px; align-items: flex-start; padding: 3px 0; cursor: pointer; }
+  #model-picker input { margin-top: 3px; }
+  #model-picker small { color: #666; }
+  #model-picker[disabled] { opacity: .6; }
+  #model-picker[disabled] label { cursor: default; }
 
   /* Token usage table */
   table.stats { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 12px; }
@@ -211,10 +229,13 @@
         <h3 id="model-heading" class="sr-only">Chat model</h3>
         <p class="about">
           <strong>About this chat:</strong> this page answers you with a small language model.
-          You download it once (<span id="size-note">about 600 MB</span>), your browser saves it, and after that
+          You download it once (<span id="size-note">Qwen3-0.6B, about 580 MB</span>), your browser saves it, and after that
           it runs entirely on your device. Nothing you type is sent to a server.
           <span id="backend-note"></span>
         </p>
+        <fieldset id="model-picker">
+          <legend>Model (for testing)</legend>
+        </fieldset>
         <div class="controls">
           <button id="download-btn" type="button" disabled>Download model</button>
           <button id="remove-btn" type="button" class="secondary" disabled>Remove model from this device</button>
@@ -236,6 +257,9 @@
           <button id="send-btn" type="submit" disabled>Submit</button>
           <button id="stop-btn" type="button" class="secondary" hidden>Stop</button>
         </form>
+        <div class="chat-options">
+          <label><input type="checkbox" id="show-raw"> Show raw output (the model's reply before cleanup)</label>
+        </div>
       </section>
 
       <table class="stats" aria-live="off">
@@ -244,6 +268,7 @@
         <tr><th scope="row">Tokens in the last reply</th><td id="stat-reply">—</td></tr>
         <tr><th scope="row">Total this session</th><td id="stat-total">0</td></tr>
         <tr><th scope="row">Chat history in memory</th><td id="stat-history">0 exchanges kept</td></tr>
+        <tr><th scope="row">Model</th><td id="stat-model">—</td></tr>
         <tr><th scope="row">Speed</th><td id="stat-speed">—</td></tr>
         <tr><th scope="row">Saved on this device</th><td id="stat-storage">—</td></tr>
       </table>
