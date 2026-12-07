@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Department of English | Marrowfield State University</title>
+<meta name="description" content="Department of English home page. Last modified March 14, 2014.">
+<style>
+  /* Deliberately 2014: fixed-width shell, gradients, bevels, Verdana, a footer with a hit counter. */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #d9d4c7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 6L6 0' stroke='%23cfc9ba' stroke-width='1'/%3E%3C/svg%3E");
+    font: 13px/1.5 Verdana, Geneva, Tahoma, sans-serif;
+    color: #222;
+  }
+  a { color: #1a3f73; }
+  a:hover { color: #7a1f1f; }
+  #shell {
+    width: 960px; max-width: 100%;
+    margin: 18px auto; background: #fff;
+    border: 1px solid #9c9584; box-shadow: 0 0 12px rgba(0,0,0,.25);
+  }
+
+  /* Masthead */
+  #utility {
+    background: #2b2b2b; color: #ccc; font-size: 11px;
+    padding: 4px 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  #utility a { color: #ddd; text-decoration: none; margin-left: 12px; }
+  #masthead {
+    background: linear-gradient(#7d1d22, #5a1216);
+    border-bottom: 4px solid #c9a24a;
+    padding: 16px 18px; display: flex; align-items: center; gap: 16px; color: #fff;
+  }
+  #seal { flex: none; width: 66px; height: 66px; }
+  #masthead .univ { font: bold 13px Georgia, "Times New Roman", serif; letter-spacing: .18em; text-transform: uppercase; color: #e9d39b; }
+  #masthead h1 { margin: 2px 0 0; font: normal 32px Georgia, "Times New Roman", serif; text-shadow: 1px 1px 0 #3a0a0d; }
+  #masthead .tagline { font-style: italic; font-family: Georgia, serif; color: #f0e2c0; font-size: 13px; }
+
+  /* Nav */
+  #nav { background: linear-gradient(#f4f1e8, #dcd6c4); border-bottom: 1px solid #a9a08a; }
+  #nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+  #nav li a {
+    display: block; padding: 8px 15px; font-weight: bold; font-size: 12px;
+    color: #4a3b2a; text-decoration: none; border-right: 1px solid #c2b9a2;
+    text-shadow: 0 1px 0 #fff;
+  }
+  #nav li a:hover, #nav li a.current { background: linear-gradient(#fff, #ece6d4); color: #7d1d22; }
+  #breadcrumb { font-size: 11px; color: #666; padding: 6px 18px; border-bottom: 1px dotted #ccc; }
+
+  /* Layout */
+  #cols { display: flex; gap: 0; }
+  #sidebar { width: 230px; flex: none; background: #f7f5ef; border-right: 1px solid #ddd6c4; padding: 14px; }
+  #main { flex: 1; padding: 16px 22px 22px; min-width: 0; }
+  h2 { font: normal 22px Georgia, serif; color: #7d1d22; margin: 0 0 8px; border-bottom: 1px solid #e1d9c3; padding-bottom: 4px; }
+  h3 { font: bold 12px Verdana, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #fff;
+       background: linear-gradient(#8a2a2f, #6a171b); margin: 0; padding: 5px 8px; border-radius: 4px 4px 0 0; }
+  .box { border: 1px solid #c8bea6; border-radius: 4px; background: #fff; margin-bottom: 14px; }
+  .box .inner { padding: 8px 10px; font-size: 12px; }
+  .box ul { margin: 0; padding-left: 16px; }
+  .event { background: #fffbe6; }
+  .event .date { font: bold 22px Georgia, serif; color: #7d1d22; line-height: 1.1; }
+  .new { color: #c00; font-weight: bold; font-size: 10px; }
+  .counter { font: 12px "Courier New", monospace; background: #000; color: #3f3; padding: 2px 6px; letter-spacing: 2px; display: inline-block; }
+
+  /* Model panel */
+  #model-panel { border: 1px solid #b7ab8c; background: linear-gradient(#fdfbf4, #f1ecdd); border-radius: 4px; padding: 10px 12px; margin-bottom: 12px; }
+  #model-panel p { margin: 0 0 8px; }
+  .about { font-size: 12px; color: #444; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font: bold 12px Verdana, sans-serif; color: #fff; cursor: pointer;
+    background: linear-gradient(#a2363c, #6f1a1f); border: 1px solid #4d0f12; border-radius: 4px;
+    padding: 6px 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  button:hover:not(:disabled) { background: linear-gradient(#b8444a, #7d1d22); }
+  button:disabled { background: #b5ada0; border-color: #8f877a; cursor: default; color: #eee; }
+  button.secondary { background: linear-gradient(#fff, #e3ddcc); color: #4a3b2a; border-color: #a9a08a; }
+  button.secondary:hover:not(:disabled) { background: linear-gradient(#fff, #f0ead8); }
+  button.secondary:disabled { background: #eee; color: #aaa; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #c9a24a; outline-offset: 2px; }
+  #progress-wrap { margin-top: 8px; font-size: 11px; color: #555; }
+  progress { width: 100%; height: 16px; accent-color: #7d1d22; }
+  #model-status { font-size: 11px; color: #555; margin-top: 6px; }
+
+  /* Chat ("Ask the Department") */
+  #chat { border: 1px solid #8f8571; border-radius: 4px; overflow: hidden; }
+  #chat .titlebar { background: linear-gradient(#5a6f94, #364b70); color: #fff; font-weight: bold; padding: 5px 10px; font-size: 12px; display: flex; justify-content: space-between; }
+  #chat-log { height: 340px; overflow-y: auto; padding: 10px; background: #fcfcf8; border-bottom: 1px solid #ccc; }
+  .msg { margin-bottom: 10px; max-width: 92%; }
+  .msg-head { font-size: 10px; color: #777; margin-bottom: 2px; }
+  .msg-body { padding: 7px 10px; border: 1px solid; border-radius: 4px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.page .msg-body { background: #fff8e5; border-color: #d6c28c; font-family: Georgia, serif; font-size: 14px; }
+  .msg.page .msg-head { color: #7d1d22; font-weight: bold; }
+  .msg.visitor { margin-left: auto; }
+  .msg.visitor .msg-head { text-align: right; }
+  .msg.visitor .msg-body { background: #eef3fb; border-color: #a9bbd8; }
+  .msg.note { max-width: 100%; font-size: 11px; color: #6b5a2a; background: #fffbe6; border: 1px dashed #d6c28c; padding: 5px 8px; }
+  #chat-form { display: flex; gap: 6px; padding: 8px; background: #ece8dc; }
+  #chat-input { flex: 1; font: 13px Verdana, sans-serif; padding: 6px; border: 1px solid #8f8571; border-radius: 3px; resize: none; height: 36px; }
+  #chat-input:disabled { background: #eee; }
+
+  /* Token usage table */
+  table.stats { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 12px; }
+  table.stats caption { text-align: left; font-weight: bold; color: #7d1d22; padding-bottom: 4px; }
+  table.stats th, table.stats td { border: 1px solid #d5ccb5; padding: 3px 6px; text-align: left; }
+  table.stats th { background: #f1ecdd; width: 46%; font-weight: normal; }
+  table.stats tr:nth-child(even) td { background: #faf8f2; }
+
+  #footer { background: #2b2b2b; color: #bbb; font-size: 11px; padding: 10px 18px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  #footer a { color: #ddd; }
+  .lastmod { color: #e9d39b; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 760px) {
+    #shell { margin: 0; border: 0; }
+    #cols { flex-direction: column-reverse; }
+    #sidebar { width: auto; border-right: 0; border-top: 1px solid #ddd6c4; }
+    #masthead h1 { font-size: 24px; }
+    #seal { width: 50px; height: 50px; }
+  }
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="utility">
+    <span><span data-university>Marrowfield State University</span> &raquo; College of Arts &amp; Letters</span>
+    <span><a href="#" aria-disabled="true">Directory</a><a href="#" aria-disabled="true">Webmail</a><a href="#" aria-disabled="true">Blackboard</a><a href="#" aria-disabled="true">A–Z Index</a></span>
+  </div>
+
+  <header id="masthead">
+    <!-- A made-up seal. Not the mark of any real institution. -->
+    <svg id="seal" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" fill="#5a1216" stroke="#c9a24a" stroke-width="4"/>
+      <circle cx="50" cy="50" r="36" fill="none" stroke="#c9a24a" stroke-width="1.5"/>
+      <path d="M30 62 L50 54 L70 62 L70 36 L50 28 L30 36 Z" fill="#f4ecd6"/>
+      <path d="M50 28 L50 54" stroke="#5a1216" stroke-width="2"/>
+      <text x="50" y="80" text-anchor="middle" font-family="Georgia,serif" font-size="9" fill="#e9d39b" letter-spacing="1">EST. 1891</text>
+    </svg>
+    <div>
+      <div class="univ" data-university>Marrowfield State University</div>
+      <h1>Department of English</h1>
+      <div class="tagline">Reading the world closely since 1891.</div>
+    </div>
+  </header>
+
+  <nav id="nav" aria-label="Department">
+    <ul>
+      <li><a href="#" class="current">Home</a></li>
+      <li><a href="#" aria-disabled="true">About</a></li>
+      <li><a href="#" aria-disabled="true">Faculty &amp; Staff</a></li>
+      <li><a href="#" aria-disabled="true">Undergraduate</a></li>
+      <li><a href="#" aria-disabled="true">Graduate</a></li>
+      <li><a href="#" aria-disabled="true">Events</a></li>
+      <li><a href="#" aria-disabled="true">Contact Us</a></li>
+    </ul>
+  </nav>
+  <div id="breadcrumb">You are here: <a href="#">Home</a> &raquo; Department of English</div>
+
+  <div id="cols">
+    <aside id="sidebar" aria-label="News and links">
+      <div class="box event">
+        <h3>Upcoming Event <span class="new">NEW!</span></h3>
+        <div class="inner">
+          <div class="date">April 11</div>
+          <strong>Spring 2014 Graduate Symposium: &ldquo;Thresholds&rdquo;</strong><br>
+          Room 214<br>
+          Call for papers closes <strong>March 28</strong>.
+        </div>
+      </div>
+      <div class="box">
+        <h3>Quick Links</h3>
+        <div class="inner">
+          <ul>
+            <li><a href="#" aria-disabled="true">Course Schedule (Spring 2014)</a></li>
+            <li><a href="#" aria-disabled="true">Writing Center Hours</a></li>
+            <li><a href="#" aria-disabled="true">Graduate Handbook (PDF)</a></li>
+            <li><a href="#" aria-disabled="true">Faculty Office Hours</a></li>
+            <li><a href="#" aria-disabled="true">Literary Magazine</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Department News</h3>
+        <div class="inner">
+          <p style="margin:0 0 6px"><strong>Mar 10, 2014</strong> &mdash; Spring reading series continues Thursday.</p>
+          <p style="margin:0"><strong>Feb 21, 2014</strong> &mdash; Congratulations to our teaching award winners!</p>
+        </div>
+      </div>
+      <p style="font-size:11px;text-align:center;margin:0">You are visitor<br><span class="counter">0040213</span></p>
+    </aside>
+
+    <main id="main">
+      <h2>Welcome to the Department of English</h2>
+
+      <section id="model-panel" aria-labelledby="model-heading">
+        <h3 id="model-heading" class="sr-only">Chat model</h3>
+        <p class="about">
+          <strong>About this chat:</strong> this page answers you with a small language model.
+          You download it once (<span id="size-note">about 600 MB</span>), your browser saves it, and after that
+          it runs entirely on your device. Nothing you type is sent to a server.
+          <span id="backend-note"></span>
+        </p>
+        <div class="controls">
+          <button id="download-btn" type="button" disabled>Download model</button>
+          <button id="remove-btn" type="button" class="secondary" disabled>Remove model from this device</button>
+        </div>
+        <div id="progress-wrap" hidden>
+          <label for="progress-bar" class="sr-only">Download progress</label>
+          <progress id="progress-bar" max="100" value="0"></progress>
+          <div id="progress-text" aria-live="polite"></div>
+        </div>
+        <div id="model-status" aria-live="polite">Checking this browser…</div>
+      </section>
+
+      <section id="chat" aria-labelledby="chat-title">
+        <div class="titlebar"><span id="chat-title">Ask the Department</span><span>Online since 2009</span></div>
+        <div id="chat-log" role="log" aria-live="polite" aria-relevant="additions text"></div>
+        <form id="chat-form" autocomplete="off">
+          <label for="chat-input" class="sr-only">Your message</label>
+          <textarea id="chat-input" rows="1" maxlength="400" placeholder="Download the model to chat." disabled></textarea>
+          <button id="send-btn" type="submit" disabled>Submit</button>
+          <button id="stop-btn" type="button" class="secondary" hidden>Stop</button>
+        </form>
+      </section>
+
+      <table class="stats" aria-live="off">
+        <caption>Token usage</caption>
+        <tr><th scope="row">Prompt for the last reply (character + recent chat)</th><td id="stat-prompt">—</td></tr>
+        <tr><th scope="row">Tokens in the last reply</th><td id="stat-reply">—</td></tr>
+        <tr><th scope="row">Total this session</th><td id="stat-total">0</td></tr>
+        <tr><th scope="row">Chat history in memory</th><td id="stat-history">0 exchanges kept</td></tr>
+        <tr><th scope="row">Speed</th><td id="stat-speed">—</td></tr>
+        <tr><th scope="row">Saved on this device</th><td id="stat-storage">—</td></tr>
+      </table>
+    </main>
+  </div>
+
+  <footer id="footer">
+    <span>&copy; 2014 <span data-university>Marrowfield State University</span> &middot; Department of English &middot; <a href="#" aria-disabled="true">Webmaster</a></span>
+    <span class="lastmod">Last modified: March 14, 2014</span>
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
