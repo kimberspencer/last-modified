@@ -12,6 +12,8 @@ The university, Marrowfield State University, is fictional.
 | `index.html` | The page: a 2014-style department home page with the chat window. |
 | `app.js` | Reads `character.md`, runs the chat window, cleans up replies, keeps history short, shows token usage. |
 | `worker.js` | Loads and runs the model in a Web Worker so the page stays responsive. |
+| `coi-sw.js` | A small service worker that makes GitHub Pages behave like a better-configured server (see below). |
+| `.nojekyll` | Tells GitHub Pages to publish the files as they are, without running Jekyll. |
 
 ### Editing the character
 
@@ -66,9 +68,21 @@ Also tested and rejected: Gemma 3 270M (273 MB; wrote code and PhD application g
 
 ## Running it
 
-`character.md` is loaded with `fetch`, so the page must be served over HTTP; opening `index.html` as a file will not work.
+`character.md` is loaded with `fetch`, so the page must be served over HTTP; opening `index.html` as a file will not work. There is no build step.
 
-- **GitHub Pages:** Settings → Pages → Deploy from a branch → select the branch and `/ (root)`.
-- **Locally:** `python3 -m http.server 8000`, then open http://localhost:8000.
+### GitHub Pages
 
-No build step. Transformers.js 4.3.2 loads from jsDelivr, and model files come from public `huggingface.co/onnx-community/...` URLs. Nothing the visitor types leaves the browser.
+Settings → Pages → **Deploy from a branch** → `main` and `/ (root)`. The site is then at `https://<user>.github.io/last-modified/`. All paths are relative, so it works from that subfolder or any other.
+
+GitHub Pages can't send custom headers, and it lets browsers cache every file for 10 minutes. `coi-sw.js` works around both:
+
+- **Faster WASM.** Without two security headers (`Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`), browsers limit WebAssembly to one CPU thread. The service worker adds them, which lets the WASM fallback use up to 4 threads; in testing on a 4-core machine it was about 25% faster. WebGPU visitors are unaffected. The page reloads itself once on a visitor's first visit to switch this on.
+- **Edits show up right away.** The service worker asks GitHub for the site's own files on every load, so a commit to `character.md` or the code reaches visitors as soon as Pages finishes deploying (usually under a minute) instead of up to 10 minutes later, and visitors never get a mix of old and new files.
+
+The service worker only touches this site's own small files. The model download (Hugging Face) and the Transformers.js library (jsDelivr) go straight to the network.
+
+### Locally
+
+`python3 -m http.server 8000`, then open http://localhost:8000.
+
+Transformers.js 4.3.2 loads from jsDelivr, and model files come from public `huggingface.co/onnx-community/...` URLs. Nothing the visitor types leaves the browser.

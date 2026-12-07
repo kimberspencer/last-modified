@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Department of English | Marrowfield State University</title>
 <meta name="description" content="Department of English home page. Last modified March 14, 2014.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%235a1216' stroke='%23c9a24a' stroke-width='6'/%3E%3Cpath d='M28 66 L50 56 L72 66 L72 34 L50 24 L28 34 Z' fill='%23f4ecd6'/%3E%3C/svg%3E">
+<script>
+  // Let the WASM fallback use several CPU threads (see coi-sw.js).
+  // Needs one reload on the first visit; after that the service worker is in place.
+  if (!window.crossOriginIsolated && window.isSecureContext && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("coi-sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+      if (!window.crossOriginIsolated && !sessionStorage.getItem("coi-reloaded")) {
+        sessionStorage.setItem("coi-reloaded", "1");
+        location.reload();
+      }
+    }).catch(() => { /* single-threaded WASM still works */ });
+  }
+</script>
 <style>
   /* Deliberately 2014: fixed-width shell, gradients, bevels, Verdana, a footer with a hit counter. */
   * { box-sizing: border-box; }
