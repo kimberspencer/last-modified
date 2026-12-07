@@ -18,7 +18,7 @@ const MODELS = [
     key: "smollm2",
     id: "onnx-community/SmolLM2-360M-Instruct-ONNX",
     name: "SmolLM2-360M-Instruct",
-    blurb: "Smaller and faster. Breaks character more often.",
+    blurb: "Smaller and faster. Experimental: may produce garbled output on some GPUs.",
     size: { "webgpu:q4f16": "about 280 MB", "webgpu:q4": "about 390 MB", "wasm:q8": "about 370 MB" },
     chatOptions: {},
   },
